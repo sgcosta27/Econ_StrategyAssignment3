@@ -5,7 +5,7 @@ import sys
 from gsp import GSP
 from util import argmax_index
 
-class BBAgent:
+class spscbudget:
     """Balanced bidding agent"""
     def __init__(self, id, value, budget):
         self.id = id
@@ -50,10 +50,16 @@ class BBAgent:
         returns a list of utilities per slot.
         """
         # TODO: Fill this in
-        utilities = []   # Change this
-
-        
+        prev_round = history.round(t - 1)
+        clicks = prev_round.clicks
+        info = self.slot_info(t, history, reserve)
+        utilities = []
+        for (slot, min_bid, max_bid) in info:
+            price = min_bid
+            utility = clicks[slot] * (self.value - price)
+            utilities.append(utility)
         return utilities
+
 
     def target_slot(self, t, history, reserve):
         """Figure out the best slot to target, assuming that everyone else
@@ -78,16 +84,40 @@ class BBAgent:
         # (p_x is the price/click in slot x)
         # If s*_j is the top slot, bid the value v_j
 
-        prev_round = history.round(t-1)
+        prev_round = history.round(t - 1)
         (slot, min_bid, max_bid) = self.target_slot(t, history, reserve)
 
-        # TODO: Fill this in.
-        bid = 0  # change this
-        
+        clicks = prev_round.clicks
+
+        #SLOT SELECTING
+        if slot == 0: #you want the top slot
+            return self.value
+
+        if min_bid >= self.value: #When target slot is at least your value, bid your value
+            return self.value
+
+        #otherwise be indifferent between your slot and the next slot
+        bid = self.value - (clicks[slot] * (self.value - min_bid)) / clicks[slot - 1]
+
+        # Pace budget
+        rounds_remaining = max(1, 48 - t)
+        budget_remaining = self.budget - history.agents_spent[self.id]
+
+        if budget_remaining <= 0:
+            return 0
+
+        per_round_budget = budget_remaining / rounds_remaining
+
+        budget_factor = min(1.0, per_round_budget / self.value) #scaling bid
+
+        bid = bid * budget_factor
+
         return bid
 
     def __repr__(self):
         return "%s(id=%d, value=%d)" % (
             self.__class__.__name__, self.id, self.value)
+
+
 
 
